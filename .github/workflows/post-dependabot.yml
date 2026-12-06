@@ -1,6 +1,6 @@
 name: Dependabot post-update (rebuild moderator model)
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
     branches:
       - 'master'
@@ -16,7 +16,8 @@ jobs:
       pull-requests: read # for gh pr checkout
       contents: write # to push code in repo (stefanzweifel/git-auto-commit-action)
 
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'aio-libs/aiohttp-demos' && contains(github.event.pull_request.title, 'scikit-learn')
+    # The actor check stops the job re-running on its own push, which is made with the App token.
+    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'aio-libs/aiohttp-demos' && contains(github.event.pull_request.title, 'scikit-learn')
     runs-on: ubuntu-latest
     steps:
     - name: Dependabot metadata  # Extra security checks
@@ -41,11 +42,16 @@ jobs:
     - name: Setup Python
       uses: actions/setup-python@v7
       with:
+        python-version: 3.12
         cache: 'pip'
         cache-dependency-path: '**/requirements*.txt'
+    - name: Install dependencies
+      run: pip install -r demos/moderator/requirements-dev.txt
     - name: Download train.csv
       # Original file can be found at: https://www.kaggle.com/code/piumallick/toxic-comments-sentiment-analysis/input?select=train.csv.zip
       run: curl "$MODERATOR_TRAINING_URL" > train.csv
+      env:
+        MODERATOR_TRAINING_URL: ${{ secrets.MODERATOR_TRAINING_URL }}
     - name: Rebuild model
       run: PYTHONPATH='demos/moderator' python -m moderator.build_model train.csv
     - name: Commit and push if needed
